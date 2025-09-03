@@ -1,0 +1,39 @@
+# version: "3.9"
+
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: apd_db
+    environment:
+      POSTGRES_DB: green_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: admin
+    ports:
+      - "5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d green_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    container_name: apd_app
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      # Fallbacks if .env not provided
+      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://postgres:password@db:5432/green_db}
+      SECRET_KEY: ${SECRET_KEY:-changeme}
+    ports:
+      - "8000:8000"
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+    restart: unless-stopped
+
+volumes:
+  db-data:
